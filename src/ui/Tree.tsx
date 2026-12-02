@@ -1,0 +1,133 @@
+import { Button, InputGroup } from "@blueprintjs/core";
+import React from "react";
+import type { NsController } from "../controller";
+import { fill } from "../core/i18n";
+import type { Strings } from "../strings";
+import { filterTree, visibleRows, type NsNode } from "../tree";
+
+export function useController(controller: NsController): number {
+  const [version, setVersion] = React.useState(0);
+  React.useEffect(() => controller.subscribe(() => setVersion((v) => v + 1)), [controller]);
+  return version;
+}
+
+export function TreeRows({ controller, nodes, t, forceOpen = false }: { controller: NsController; nodes: NsNode[]; t: Strings; forceOpen?: boolean }) {
+  const [active, setActive] = React.useState(0);
+  const expanded = forceOpen ? new Set(collectPaths(nodes)) : controller.expanded;
+  const rows = visibleRows(nodes, expanded);
+  const onKey = (event: React.KeyboardEvent) => {
+    const row = rows[active];
+    if (!row) return;
+    if (event.key === "ArrowDown") setActive(Math.min(active + 1, rows.length - 1));
+    else if (event.key === "ArrowUp") setActive(Math.max(active - 1, 0));
+    else if (event.key === "ArrowRight") {
+      if (row.node.children.length && !expanded.has(row.node.path)) controller.toggle(row.node.path, true);
+      else if (row.node.children.length) setActive(active + 1);
+    } else if (event.key === "ArrowLeft") {
+      if (expanded.has(row.node.path)) controller.toggle(row.node.path, false);
+      else {
+        const parent = rows.slice(0, active).reverse().find((r) => r.depth < row.depth);
+        if (parent) setActive(rows.indexOf(parent));
+      }
+    } else if (event.key === "Enter") controller.open(row.node, event.shiftKey);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  return (
+    <ul className="nst-tree" role="tree" tabIndex={0} onKeyDown={onKey}>
+      {rows.map(({ node, depth }, index) => {
+        const open = expanded.has(node.path);
+        return (
+          <li key={node.path} role="treeitem" aria-level={depth + 1} aria-expanded={node.children.length ? open : undefined} aria-selected={index === active} className={`nst-row${index === active ? " nst-row--active" : ""}`} style={{ paddingLeft: 4 + depth * 14 }}>
+            <button type="button" className="nst-caret" tabIndex={-1} aria-hidden="true" style={{ visibility: node.children.length ? "visible" : "hidden" }} onClick={() => controller.toggle(node.path)}>
+              {open ? "▾" : "▸"}
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              className={`nst-name${node.uid ? "" : " nst-name--virtual"}`}
+              title={node.uid ? `${node.path} — ${t.openSidebar}` : t.virtual}
+              onClick={(event) => {
+                setActive(index);
+                controller.open(node, event.shiftKey);
+              }}
+            >
+              {node.name}
+            </button>
+            {node.count > 0 && <span className="nst-count">{node.count}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function collectPaths(nodes: NsNode[]): string[] {
+  return nodes.flatMap((n) => [n.path, ...collectPaths(n.children)]);
+}
+
+export function SidebarTree({ controller, t }: { controller: NsController; t: () => Strings }) {
+  useController(controller);
+  const [query, setQuery] = React.useState("");
+  const [collapsed, setCollapsed] = React.useState(() => controller.expanded.has("\u0000collapsed"));
+  const s = t();
+  const nodes = filterTree(controller.tree, query);
+  return (
+    <div className="nst-sidebar">
+      <button
+        type="button"
+        className="nst-section"
+        aria-expanded={!collapsed}
+        onClick={() => {
+          controller.toggle("\u0000collapsed", !collapsed);
+          setCollapsed(!collapsed);
+        }}
+      >
+        <span className="nst-section-caret">{collapsed ? "▸" : "▾"}</span> {s.title}
+      </button>
+      {!collapsed && (
+        <>
+          {controller.tree.length > 6 && <InputGroup small round leftIcon="filter" placeholder={s.filter} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={s.filter} className="nst-filter" />}
+          {!controller.tree.length ? <p className="nst-muted">{s.empty}</p> : nodes.length ? <TreeRows controller={controller} nodes={nodes} t={s} forceOpen={!!query.trim()} /> : <p className="nst-muted">{s.noMatch}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function PagePanel({ controller, node, t }: { controller: NsController; node: NsNode; t: () => Strings }) {
+  useController(controller);
+  const [open, setOpen] = React.useState(false);
+  const [name, setName] = React.useState("");
+  const s = t();
+  const total = node.children.length;
+  const create = () => {
+    void controller.createChild(node.path, name).then((uid) => uid && setName(""));
+  };
+  return (
+    <div className="nst-panel">
+      <button type="button" className="nst-panel-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "▾" : "▸"} {total === 1 ? s.child : fill(s.children, { n: node.count || total })}
+      </button>
+      {open && (
+        <div className="nst-panel-body">
+          <TreeRows controller={controller} nodes={node.children} t={s} />
+          <div className="nst-new">
+            <InputGroup
+              small
+              placeholder={s.newChildPlaceholder}
+              value={name}
+              aria-label={s.newChild}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") create();
+              }}
+            />
+            <Button small icon="plus" text={s.newChild} disabled={!name.trim()} onClick={create} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

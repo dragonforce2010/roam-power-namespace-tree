@@ -1,0 +1,22 @@
+/* Namespace Tree — scoped to .nst-* */
+.nst-sidebar { margin: 10px 0 6px; padding: 0 6px; color: var(--nst-fg, inherit); }
+.nst-sidebar .nst-name { font-weight: 500; }
+.nst-sidebar .nst-row:hover .nst-name { filter: brightness(1.6); }
+.nst-section { all: unset; display: flex; align-items: center; gap: 4px; width: 100%; padding: 4px 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.7; cursor: pointer; }
+.nst-section:hover { opacity: 1; }
+.nst-filter { margin: 4px 6px 6px; }
+.nst-tree { list-style: none; margin: 0; padding: 0; outline: none; }
+.nst-tree:focus-visible .nst-row--active { outline: 2px solid rgba(45, 114, 210, 0.7); outline-offset: -2px; }
+.nst-row { display: flex; align-items: center; gap: 2px; min-height: 26px; border-radius: 6px; }
+.nst-row:hover { background: rgba(127, 127, 127, 0.12); }
+.nst-caret, .nst-name { all: unset; cursor: pointer; }
+.nst-caret { width: 16px; text-align: center; font-size: 10px; opacity: 0.6; }
+.nst-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; padding: 2px 0; }
+.nst-name--virtual { font-style: italic; opacity: 0.65; }
+.nst-count { font-size: 10px; font-weight: 700; min-width: 16px; text-align: center; padding: 0 5px; border-radius: 8px; background: rgba(127, 127, 127, 0.18); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.nst-muted { font-size: 12px; opacity: 0.6; margin: 4px 10px; }
+.nst-panel { margin: 4px 0 12px; }
+.nst-panel-toggle { all: unset; cursor: pointer; font-size: 13px; opacity: 0.7; padding: 2px 6px; border-radius: 6px; }
+.nst-panel-toggle:hover { opacity: 1; background: rgba(127, 127, 127, 0.1); }
+.nst-panel-body { margin-top: 6px; padding: 8px 10px; border: 1px solid rgba(127, 127, 127, 0.2); border-radius: 10px; max-width: 520px; }
+.nst-new { display: flex; gap: 6px; margin-top: 8px; }
