@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-02T05:23:31.808Z",
+  "results": [
+    {
+      "name": "installs as developer extension",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "single UI after install (1 root(s))",
+      "ok": true,
+      "detail": "{\"roots\":1,\"styles\":1,\"nodes\":9,\"classes\":[],\"api\":\"object\"}"
+    },
+    {
+      "name": "single UI after reload (Roam loads twice)",
+      "ok": true,
+      "detail": "{\"roots\":1,\"styles\":1,\"nodes\":9,\"classes\":[],\"api\":\"object\"}"
+    },
+    {
+      "name": "builds Atlas › Roadmap › Q1 with Research as a virtual node (AC-1)",
+      "ok": true,
+      "detail": "{\"count\":4,\"children\":[[\"Design System\",true,0],[\"Research\",false,1],[\"Roadmap\",true,1]]}"
+    },
+    {
+      "name": "the tree sits in the left sidebar after the shortcuts (FR-2)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "expanding Atlas shows Research (virtual) and Roadmap",
+      "ok": true,
+      "detail": "[\"Atlas\",\"Design System\",\"Research\",\"Roadmap\"]"
+    },
+    {
+      "name": "the Atlas page shows its collapsed child-page panel under the title (FR-5)",
+      "ok": true,
+      "detail": "▸ 4 个子页面"
+    },
+    {
+      "name": "New child page creates Atlas/Launch from a messy name (AC-4, AC-7)",
+      "ok": true,
+      "detail": "{\"before\":null,\"created\":1}"
+    },
+    {
+      "name": "creating an existing child just opens it (AC-7)",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "one tree after closing and reopening the left sidebar (AC-8)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "disable leaves no styles, nodes, classes or API",
+      "ok": true,
+      "detail": "{\"roots\":0,\"styles\":0,\"nodes\":0,\"classes\":[],\"api\":\"undefined\"}"
+    },
+    {
+      "name": "re-enable mounts exactly once",
+      "ok": true,
+      "detail": "{\"roots\":2,\"styles\":1,\"nodes\":26,\"classes\":[],\"api\":\"object\"}"
+    }
+  ]
+}
