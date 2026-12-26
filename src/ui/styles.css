@@ -1,7 +1,16 @@
 /* Namespace Tree — scoped to .nst-* */
-.nst-sidebar { margin: 10px 0 6px; padding: 0 6px; color: var(--nst-fg, inherit); }
+/* Roam's sidebar is one fixed-height column. The shortcuts and the tree share the space left by Roam's own
+   rows equally; whichever needs less gives the rest to the other, and both scroll. */
+.roam-sidebar-content > .nst-sidebar-host { flex: 1 1 0; min-height: 0; max-height: fit-content; display: flex; flex-direction: column; }
+.roam-sidebar-content > .starred-pages-wrapper:has(+ .nst-sidebar-host) { max-height: fit-content; }
+.roam-sidebar-content > .nst-sidebar-host + * { margin-top: auto; }
+.nst-sidebar { display: flex; flex-direction: column; min-height: 0; margin: 10px 0 6px; padding: 0 6px; color: var(--nst-fg, inherit); }
+.nst-sidebar > * { flex: none; }
+.nst-sidebar > .nst-tree { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(127, 127, 127, 0.45) transparent; }
 .nst-sidebar .nst-name { font-weight: 500; }
 .nst-sidebar .nst-row:hover .nst-name { filter: brightness(1.6); }
+/* Roam's dark mode paints every button's text in the page background colour. */
+:is(.nst-sidebar, .nst-panel) button:is(.nst-section, .nst-caret, .nst-name, .nst-panel-toggle) { color: inherit; }
 .nst-section { all: unset; display: flex; align-items: center; gap: 4px; width: 100%; padding: 4px 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.7; cursor: pointer; }
 .nst-section:hover { opacity: 1; }
 .nst-filter { margin: 4px 6px 6px; }

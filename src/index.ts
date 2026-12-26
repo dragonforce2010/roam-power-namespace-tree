@@ -19,7 +19,7 @@ import { SettingsTab } from "./ui/SettingsTab";
 import css from "./ui/styles.css";
 import { PagePanel, SidebarTree } from "./ui/Tree";
 
-export const VERSION = "1.0.0";
+export const VERSION = "1.0.1";
 const INSTANCE = "__roamNamespaceTree";
 const API_NAME = "roamNamespaceTree";
 const ROOT = "data-nst-root";
@@ -60,13 +60,18 @@ function onload({ extensionAPI }: OnloadArgs) {
     if (!store.get("sidebar") || !content) return clear(sidebar);
     const anchor = content.querySelector(".starred-pages-wrapper");
     const inPlace = sidebar.host?.isConnected && sidebar.host.parentElement === (anchor?.parentElement ?? content) && (!anchor || sidebar.host.previousElementSibling === anchor);
-    if (inPlace) return;
+    // The sidebar container's own colour is dark text; Roam colours only its nav items (seen in Roam).
+    // Read on every pass, because it changes with Roam's light and dark mode.
+    const nav = content.querySelector(".log-button");
+    const color = nav ? getComputedStyle(nav).color : "";
+    if (inPlace) {
+      if (color && sidebar.host!.style.getPropertyValue("--nst-fg") !== color) sidebar.host!.style.setProperty("--nst-fg", color);
+      return;
+    }
     clear(sidebar);
     const host = document.createElement("div");
     host.className = "nst-sidebar-host";
-    // The sidebar container's own colour is dark text; Roam colours only its nav items (seen in Roam).
-    const nav = content.querySelector(".log-button");
-    if (nav) host.style.setProperty("--nst-fg", getComputedStyle(nav).color);
+    if (color) host.style.setProperty("--nst-fg", color);
     if (anchor) anchor.insertAdjacentElement("afterend", host);
     else content.appendChild(host);
     sidebar.host = host;
@@ -105,14 +110,16 @@ function onload({ extensionAPI }: OnloadArgs) {
   const scheduleView = onViewChange(lifecycle, () => void updateView());
   scheduleView();
   let pending = 0;
-  observe(lifecycle, document.body, { childList: true, subtree: true }, () => {
+  const place = () => {
     if (pending) return;
     pending = window.setTimeout(() => {
       pending = 0;
       placeSidebar();
       placePanel();
     }, 150);
-  });
+  };
+  observe(lifecycle, document.body, { childList: true, subtree: true }, place);
+  observe(lifecycle, document.body, { attributes: true, attributeFilter: ["class"] }, place); // light and dark mode
   lifecycle.track("place timer", () => window.clearTimeout(pending));
   listen(lifecycle, window, "focus", () => controller.refresh());
   interval(lifecycle, 30_000, () => {

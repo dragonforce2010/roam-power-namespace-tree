@@ -1,6 +1,6 @@
 {
   "name": "roam-power-namespace-tree",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "A Logseq-style tree of namespaced pages in the sidebar and on parent pages.",
   "license": "MIT",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 — 2026-12-25
+
+- Fixed: with many namespaces the tree covered the shortcuts and ran out of the sidebar. It now scrolls inside its own area; the shortcuts and the tree share the free space, and whichever needs less gives the rest to the other.
+- Fixed: the text of the tree and of the child-page panel was almost invisible in Roam's dark mode.
+- The arrow keys keep the selected row in view.
+
 ## 1.0.0 — 2026-12-01
 
 First release.

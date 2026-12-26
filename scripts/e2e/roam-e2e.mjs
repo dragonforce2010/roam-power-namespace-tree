@@ -58,6 +58,18 @@ export async function run({ page, c, H, mediaDir }) {
   await page.waitForTimeout(1200);
   if (mediaDir) await page.screenshot({ path: `${mediaDir}/e2e-page-panel.png` });
 
+  await longTree(page, c, H, mediaDir);
+
+  const colors = await page.evaluate(async () => {
+    const color = (s) => getComputedStyle(document.querySelector(s)).color;
+    document.body.classList.add("bp3-dark");
+    await new Promise((r) => setTimeout(r, 600));
+    const seen = { name: color(".nst-sidebar .nst-name"), nav: color(".log-button"), panel: color(".nst-panel-toggle"), article: color(".nst-panel") };
+    document.body.classList.remove("bp3-dark");
+    return seen;
+  });
+  c.check("tree and panel text follow Roam's colours in dark mode", colors.name === colors.nav && colors.panel === colors.article, colors);
+
   await page.evaluate(() => window.roamAlphaAPI.ui.leftSidebar.close?.());
   await page.waitForTimeout(800);
   await page.evaluate(() => window.roamAlphaAPI.ui.leftSidebar.open?.());
@@ -65,4 +77,71 @@ export async function run({ page, c, H, mediaDir }) {
   c.check("one tree after closing and reopening the left sidebar (AC-8)", (await page.evaluate(() => document.querySelectorAll(".nst-sidebar").length)) === 1);
 
   await H.teardownChecks(page, c, { slug: SLUG, prefix: PREFIX, apiName: API, expectedRoots: 2 }); // sidebar tree + page panel on Atlas
+}
+
+// Depot PR #1583: with many namespaces the tree covered the shortcuts and ran out of the sidebar.
+async function longTree(page, c, H, mediaDir) {
+  const titles = Array.from({ length: 40 }, (_, i) => `Scroll ${String(i + 1).padStart(2, "0")}/Page`);
+  const each = (create) =>
+    page.evaluate(
+      async ([titles, create]) => {
+        const api = window.roamAlphaAPI;
+        for (const title of titles) {
+          const uid = api.pull("[:block/uid]", [":node/title", title])?.[":block/uid"];
+          if (create && !uid) await api.data.page.create({ page: { title } });
+          if (!create && uid) await api.data.page.delete({ page: { uid } });
+        }
+        return true;
+      },
+      [titles, create],
+    );
+  const layout = () =>
+    page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const tree = document.querySelector(".nst-sidebar .nst-tree");
+      const active = tree.querySelector(".nst-row--active").getBoundingClientRect();
+      return {
+        titleBottom: box(".starred-pages-wrapper .title").bottom,
+        hostTop: box(".nst-sidebar-host").top,
+        treeTop: tree.getBoundingClientRect().top,
+        treeBottom: tree.getBoundingClientRect().bottom,
+        footerTop: document.querySelector(".nst-sidebar-host").nextElementSibling.getBoundingClientRect().top,
+        content: tree.scrollHeight,
+        visible: tree.clientHeight,
+        scrollTop: tree.scrollTop,
+        activeTop: active.top,
+        activeBottom: active.bottom,
+      };
+    });
+  try {
+    await each(true);
+    await page.evaluate((api) => window[api].refresh(), API);
+    await page.waitForTimeout(800);
+    let l = await layout();
+    c.check("a long tree scrolls in its own area (PR #1583)", l.content > l.visible + 200 && l.visible > 150, l);
+    c.check("…below the shortcuts and above the Roam logo", l.hostTop >= l.titleBottom && l.treeBottom <= l.footerTop + 1, l);
+    if (mediaDir) await H.lightAndDark(page, `${mediaDir}/e2e-long-tree`);
+    const r = await page.evaluate(() => {
+      const b = document.querySelector(".nst-sidebar .nst-tree").getBoundingClientRect();
+      return [b.left + b.width / 2, b.top + b.height / 2];
+    });
+    await page.mouse.move(r[0], r[1]);
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(500);
+    l = await layout();
+    c.check("the mouse wheel scrolls it", l.scrollTop > 100, l);
+    await page.evaluate(() => {
+      const tree = document.querySelector(".nst-sidebar .nst-tree");
+      tree.scrollTop = 0;
+      tree.focus({ preventScroll: true });
+    });
+    for (let i = 0; i < 25; i++) await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(400);
+    l = await layout();
+    c.check("arrow keys keep the selected row in view", l.scrollTop > 0 && l.activeTop >= l.treeTop - 1 && l.activeBottom <= l.treeBottom + 1, l);
+  } finally {
+    await each(false);
+    await page.evaluate((api) => window[api].refresh(), API);
+    await page.waitForTimeout(500);
+  }
 }

@@ -78,6 +78,34 @@ describe("namespace tree in Roam's shell", () => {
     expect(roam.opened.at(-1)).toEqual({ kind: "page", uid: "uid0" });
   });
 
+  // Depot PR #1583: a long tree scrolls in its own area, so the keyboard has to bring rows into view.
+  it("scrolls the active row into view for arrow keys, not for clicks", async () => {
+    const roam = withPages(fakeRoam());
+    await act(async () => {
+      extension.onload(roam.args);
+      await flush();
+    });
+    const scrolled: string[] = [];
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.querySelector(".nst-name")?.textContent ?? "");
+    };
+    try {
+      const names = document.querySelectorAll<HTMLElement>(".nst-sidebar .nst-name");
+      await act(async () => {
+        names[1].click();
+        await flush();
+      });
+      expect(scrolled).toEqual([]);
+      await act(async () => {
+        keydown("ArrowUp", {}, document.querySelector(".nst-sidebar .nst-tree")!);
+        await flush();
+      });
+      expect(scrolled).toEqual(["Area"]);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    }
+  });
+
   it("shows a collapsed child-page panel on a namespace page", async () => {
     const roam = withPages(fakeRoam());
     roam.view = { type: "outline", uid: "uid3", title: "Project" };

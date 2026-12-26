@@ -15,9 +15,17 @@ export function TreeRows({ controller, nodes, t, forceOpen = false }: { controll
   const [active, setActive] = React.useState(0);
   const expanded = forceOpen ? new Set(collectPaths(nodes)) : controller.expanded;
   const rows = visibleRows(nodes, expanded);
+  const list = React.useRef<HTMLUListElement>(null);
+  const byKey = React.useRef(false);
+  React.useEffect(() => {
+    // Follow the arrow keys when the active row leaves the scroll area; a click never scrolls.
+    if (byKey.current) list.current?.children[active]?.scrollIntoView?.({ block: "nearest" });
+    byKey.current = false;
+  }, [active]);
   const onKey = (event: React.KeyboardEvent) => {
     const row = rows[active];
     if (!row) return;
+    byKey.current = event.key.startsWith("Arrow");
     if (event.key === "ArrowDown") setActive(Math.min(active + 1, rows.length - 1));
     else if (event.key === "ArrowUp") setActive(Math.max(active - 1, 0));
     else if (event.key === "ArrowRight") {
@@ -35,7 +43,7 @@ export function TreeRows({ controller, nodes, t, forceOpen = false }: { controll
     event.stopPropagation();
   };
   return (
-    <ul className="nst-tree" role="tree" tabIndex={0} onKeyDown={onKey}>
+    <ul ref={list} className="nst-tree" role="tree" tabIndex={0} onKeyDown={onKey}>
       {rows.map(({ node, depth }, index) => {
         const open = expanded.has(node.path);
         return (

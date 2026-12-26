@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-02T05:23:31.808Z",
+  "date": "2026-12-26T05:29:10.997Z",
   "results": [
     {
       "name": "installs as developer extension",
@@ -9,12 +9,12 @@
     {
       "name": "single UI after install (1 root(s))",
       "ok": true,
-      "detail": "{\"roots\":1,\"styles\":1,\"nodes\":9,\"classes\":[],\"api\":\"object\"}"
+      "detail": "{\"roots\":1,\"styles\":1,\"nodes\":13,\"classes\":[],\"api\":\"object\"}"
     },
     {
       "name": "single UI after reload (Roam loads twice)",
       "ok": true,
-      "detail": "{\"roots\":1,\"styles\":1,\"nodes\":9,\"classes\":[],\"api\":\"object\"}"
+      "detail": "{\"roots\":1,\"styles\":1,\"nodes\":13,\"classes\":[],\"api\":\"object\"}"
     },
     {
       "name": "builds Atlas › Roadmap › Q1 with Research as a virtual node (AC-1)",
@@ -29,7 +29,7 @@
     {
       "name": "expanding Atlas shows Research (virtual) and Roadmap",
       "ok": true,
-      "detail": "[\"Atlas\",\"Design System\",\"Research\",\"Roadmap\"]"
+      "detail": "[\"Atlas\",\"Design System\",\"Research\",\"Roadmap\",\"private\"]"
     },
     {
       "name": "the Atlas page shows its collapsed child-page panel under the title (FR-5)",
@@ -47,6 +47,31 @@
       "detail": "1"
     },
     {
+      "name": "a long tree scrolls in its own area (PR #1583)",
+      "ok": true,
+      "detail": "{\"titleBottom\":260.5,\"hostTop\":274.5,\"treeTop\":347.5,\"treeBottom\":718.3046875,\"footerTop\":724.3046875,\"content\":1196,\"visible\":371,\"scrollTop\":0,\"activeTop\":347.5,\"activeBottom\":373.5}"
+    },
+    {
+      "name": "…below the shortcuts and above the Roam logo",
+      "ok": true,
+      "detail": "{\"titleBottom\":260.5,\"hostTop\":274.5,\"treeTop\":347.5,\"treeBottom\":718.3046875,\"footerTop\":724.3046875,\"content\":1196,\"visible\":371,\"scrollTop\":0,\"activeTop\":347.5,\"activeBottom\":373.5}"
+    },
+    {
+      "name": "the mouse wheel scrolls it",
+      "ok": true,
+      "detail": "{\"titleBottom\":260.5,\"hostTop\":274.5,\"treeTop\":347.5,\"treeBottom\":718.3046875,\"footerTop\":724.3046875,\"content\":1196,\"visible\":371,\"scrollTop\":400,\"activeTop\":-52.5,\"activeBottom\":-26.5}"
+    },
+    {
+      "name": "arrow keys keep the selected row in view",
+      "ok": true,
+      "detail": "{\"titleBottom\":260.5,\"hostTop\":274.5,\"treeTop\":347.5,\"treeBottom\":718.3046875,\"footerTop\":724.3046875,\"content\":1196,\"visible\":371,\"scrollTop\":305,\"activeTop\":692.5,\"activeBottom\":718.5}"
+    },
+    {
+      "name": "tree and panel text follow Roam's colours in dark mode",
+      "ok": true,
+      "detail": "{\"name\":\"rgb(245, 248, 250)\",\"nav\":\"rgb(245, 248, 250)\",\"panel\":\"rgb(245, 248, 250)\",\"article\":\"rgb(245, 248, 250)\"}"
+    },
+    {
       "name": "one tree after closing and reopening the left sidebar (AC-8)",
       "ok": true,
       "detail": ""
@@ -59,7 +84,7 @@
     {
       "name": "re-enable mounts exactly once",
       "ok": true,
-      "detail": "{\"roots\":2,\"styles\":1,\"nodes\":26,\"classes\":[],\"api\":\"object\"}"
+      "detail": "{\"roots\":2,\"styles\":1,\"nodes\":30,\"classes\":[],\"api\":\"object\"}"
     }
   ]
 }
