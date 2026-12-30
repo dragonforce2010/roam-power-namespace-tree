@@ -99,8 +99,8 @@ export class NsController {
   /** Builds the tree from the pages read last, when titles or options changed. Returns true when it changed. */
   rebuild(): boolean {
     const { pages } = this;
-    const sig = signature(pages);
     const options = { hideRoam: this.store.get("hideRoam"), excludes: this.store.get("excludes").split("\n"), sort: this.store.get("sort") };
+    const sig = signature(pages, options.sort);
     const key = JSON.stringify(options);
     if (sig === this.sig && key === this.optionsKey) return false;
     this.sig = sig;

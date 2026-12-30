@@ -223,6 +223,50 @@ describe("namespace tree in Roam's shell", () => {
     expect(input.value).toBe("Sleep");
   });
 
+  it("the page panel says why when a child page cannot be created (#1583 follow-up)", async () => {
+    const roam = withPages(fakeRoam({ "nst-language": "en" }));
+    const data = (window.roamAlphaAPI as unknown as { data: { page: object } }).data;
+    const working = data.page;
+    data.page = { create: async () => Promise.reject(new Error("offline")) };
+    showPage(roam, "Project");
+    await act(async () => {
+      extension.onload(roam.args);
+      await settle();
+    });
+    await act(async () => document.querySelector<HTMLButtonElement>(".nst-panel-toggle")!.click());
+    const input = document.querySelector<HTMLInputElement>(".nst-new input")!;
+    const alert = () => document.querySelector(".nst-panel [role=alert]");
+    await type(input, "Gamma");
+    await enter(input);
+    expect(alert()?.textContent).toContain("offline");
+    expect(input.value).toBe("Gamma");
+    data.page = working;
+    await enter(input);
+    expect(titles).toContain("Project/Gamma");
+    expect(alert()).toBeNull();
+  });
+
+  it("the arrow keys work after the filter made the list shorter (#1583 follow-up)", async () => {
+    const roam = withPages(fakeRoam());
+    titles.push(...["A", "B", "C", "D", "E", "F"].map((x) => `Root${x}/Page`));
+    await act(async () => {
+      extension.onload(roam.args);
+      await flush();
+    });
+    const press = (key: string) =>
+      act(async () => {
+        keydown(key, {}, document.querySelector<HTMLElement>(".nst-sidebar .nst-tree")!);
+        await flush();
+      });
+    const active = () => document.querySelector(".nst-sidebar .nst-row--active .nst-name")?.textContent;
+    for (let i = 0; i < 7; i++) await press("ArrowDown");
+    expect(active()).toBe("RootF");
+    await type(document.querySelector<HTMLInputElement>(".nst-sidebar input")!, "Health");
+    expect(active()).toBe("Health");
+    await press("ArrowUp");
+    expect(active()).toBe("Area");
+  });
+
   it("the page panel follows changes of the tree (#1583)", async () => {
     const roam = withPages(fakeRoam());
     showPage(roam, "Project");

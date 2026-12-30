@@ -55,6 +55,27 @@ describe("reading the pages (#1583)", () => {
     expect(roots()).toEqual(["Area", "Project"]);
   });
 
+  it("re-sorts by recent edits when only an edit time changed, and ignores edit times otherwise (#1583 follow-up)", async () => {
+    g.page("Area/Health");
+    let changes = 0;
+    controller.subscribe(() => changes++);
+    const refresh = async () => {
+      const done = controller.refresh();
+      await vi.advanceTimersByTimeAsync(200);
+      return done;
+    };
+    await refresh();
+    changes = 0;
+    g.nodes.get(g.pageUidByTitle("Project/Alpha")!)!.editTime += 1000;
+    expect([await refresh(), changes]).toEqual([false, 0]);
+    store.set("sort", "recent");
+    controller.rebuild();
+    expect(roots()).toEqual(["Project", "Area"]);
+    g.nodes.get(g.pageUidByTitle("Area/Health")!)!.editTime += 2000;
+    expect(await refresh()).toBe(true);
+    expect(roots()).toEqual(["Area", "Project"]);
+  });
+
   it("applies changed options without reading again", async () => {
     controller.refreshSoon();
     await vi.advanceTimersByTimeAsync(200);

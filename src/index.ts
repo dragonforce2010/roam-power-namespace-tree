@@ -20,7 +20,7 @@ import { SettingsTab } from "./ui/SettingsTab";
 import css from "./ui/styles.css";
 import { NewChildDialog, PagePanel, SidebarTree } from "./ui/Tree";
 
-export const VERSION = "1.0.2";
+export const VERSION = "1.0.3";
 const INSTANCE = "__roamNamespaceTree";
 const API_NAME = "roamNamespaceTree";
 const ROOT = "data-nst-root";

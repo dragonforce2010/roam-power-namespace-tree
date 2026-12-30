@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-30T18:08:53.981Z",
+  "date": "2026-12-30T19:38:42.811Z",
   "results": [
     {
       "name": "installs as developer extension",
@@ -62,6 +62,11 @@
       "detail": "{\"one\":true,\"rows\":[\"First\",\"Second\"]}"
     },
     {
+      "name": "the panel says why a child page could not be created (PR #1583)",
+      "ok": true,
+      "detail": "{\"failed\":true,\"patched\":true}"
+    },
+    {
       "name": "six navigations in a row read all pages at most once, never synchronously (PR #1583)",
       "ok": true,
       "detail": "{\"sync\":0,\"async\":0}"
@@ -90,6 +95,11 @@
       "name": "arrow keys keep the selected row in view",
       "ok": true,
       "detail": "{\"titleBottom\":260.5,\"hostTop\":274.5,\"treeTop\":347.5,\"treeBottom\":846.3046875,\"footerTop\":852.3046875,\"content\":1222,\"visible\":499,\"scrollTop\":177,\"activeTop\":820.5,\"activeBottom\":846.5}"
+    },
+    {
+      "name": "the arrow keys work after filtering to a shorter list (PR #1583)",
+      "ok": true,
+      "detail": "{\"last\":\"Page\",\"above\":\"Scroll 09\"}"
     },
     {
       "name": "tree and panel text follow Roam's colours in dark mode",

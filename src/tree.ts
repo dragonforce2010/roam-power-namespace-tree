@@ -120,4 +120,9 @@ export function childTitle(parent: string, input: string): string | null {
   return name ? `${parent}/${name}` : null;
 }
 
-export const signature = (pages: { title: string }[]) => pages.map((p) => p.title).sort().join("\n");
+/** Changes when the tree has to be rebuilt; edit times only matter for "Recently edited first". */
+export const signature = (pages: { title: string; editTime?: number }[], sort: TreeOptions["sort"]) =>
+  pages
+    .map((p) => (sort === "recent" ? `${p.title}\t${p.editTime ?? 0}` : p.title))
+    .sort()
+    .join("\n");

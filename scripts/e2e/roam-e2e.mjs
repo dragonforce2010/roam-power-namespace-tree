@@ -130,6 +130,26 @@ async function secondReview(page, c, H, mediaDir) {
     const rows = await page.evaluate(() => [...document.querySelectorAll(".nst-panel .nst-name")].map((e) => e.textContent));
     c.check("the open panel shows a child page created elsewhere (PR #1583)", one && rows.join() === "First,Second", { one, rows });
 
+    // A child page that cannot be created is reported in the panel, and the name stays.
+    await page.click(".nst-new input", { label: "name of the child page" });
+    await page.keyboard.type("Third");
+    await page.evaluate(() => {
+      const data = window.roamAlphaAPI.data.page;
+      window.__create = data.create;
+      data.create = () => Promise.reject(new Error("simulated failure"));
+    });
+    await page.keyboard.press("Enter");
+    const failed = await H.waitFor(page, () => /simulated failure/.test(document.querySelector(".nst-panel [role=alert]")?.textContent ?? ""), undefined, 5000);
+    const patched = await page.evaluate(() => {
+      const data = window.roamAlphaAPI.data.page;
+      const patched = data.create !== window.__create;
+      data.create = window.__create;
+      delete window.__create;
+      return patched && document.querySelector(".nst-new input").value === "Third";
+    });
+    c.check("the panel says why a child page could not be created (PR #1583)", failed && patched, { failed, patched });
+    if (mediaDir) await H.lightAndDark(page, `${mediaDir}/e2e-panel-error`);
+
     // Navigating reads the pages in the background and rarely.
     const reads = await page.evaluate(async () => {
       const data = window.roamAlphaAPI.data;
@@ -241,6 +261,20 @@ async function longTree(page, c, H, mediaDir) {
     await page.waitForTimeout(400);
     l = await layout();
     c.check("arrow keys keep the selected row in view", l.scrollTop > 0 && l.activeTop >= l.treeTop - 1 && l.activeBottom <= l.treeBottom + 1, l);
+    await page.click(".nst-sidebar input", { label: "filter the tree" });
+    await page.keyboard.type("Scroll 0");
+    await page.waitForTimeout(400);
+    await page.evaluate(() => document.querySelector(".nst-sidebar .nst-tree").focus({ preventScroll: true }));
+    const row = () => page.evaluate(() => document.querySelector(".nst-sidebar .nst-row--active .nst-name")?.textContent ?? null);
+    const last = await row();
+    await page.keyboard.press("ArrowUp");
+    await page.waitForTimeout(200);
+    const above = await row();
+    c.check("the arrow keys work after filtering to a shorter list (PR #1583)", last !== null && above !== null && last !== above, { last, above });
+    await page.click(".nst-sidebar input", { label: "clear the filter" });
+    await page.evaluate(() => document.querySelector(".nst-sidebar input").select());
+    await page.keyboard.press("Backspace");
+    await page.waitForTimeout(300);
   } finally {
     await each(false);
     await page.evaluate((api) => window[api].refresh(), API);

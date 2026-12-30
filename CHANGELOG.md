@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3 — 2026-12-30
+
+- Fixed: “Recently edited first” did not re-sort when only the edit times changed.
+- The child-page panel says why a page could not be created, and keeps the name you typed.
+- Fixed: the arrow keys could stop working after filtering to a shorter list.
+
 ## 1.0.2 — 2026-12-30
 
 - Fixed: “New child page of this page” did nothing on a page without children. It now asks for the name and works on any page.

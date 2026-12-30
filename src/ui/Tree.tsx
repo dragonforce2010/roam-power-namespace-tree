@@ -17,9 +17,10 @@ export function useController(controller: NsController): number {
 }
 
 export function TreeRows({ controller, nodes, t, forceOpen = false }: { controller: NsController; nodes: NsNode[]; t: Strings; forceOpen?: boolean }) {
-  const [active, setActive] = React.useState(0);
+  const [selected, setActive] = React.useState(0);
   const expanded = forceOpen ? new Set(collectPaths(nodes)) : controller.expanded;
   const rows = visibleRows(nodes, expanded);
+  const active = Math.max(0, Math.min(selected, rows.length - 1)); // the list may have become shorter
   const list = React.useRef<HTMLUListElement>(null);
   const byKey = React.useRef(false);
   React.useEffect(() => {
@@ -112,16 +113,29 @@ export function SidebarTree({ controller, t }: { controller: NsController; t: ()
 /** Enter that confirms the text of an input method (Chinese, Japanese, …) is not a submit. */
 const isSubmit = (event: React.KeyboardEvent) => event.key === "Enter" && !event.nativeEvent.isComposing;
 
+const creationError = (s: Strings, problem: unknown) => fill(s.failed, { error: problem instanceof Error ? problem.message : String(problem) });
+
 export function PagePanel({ controller, path, t }: { controller: NsController; path: string; t: () => Strings }) {
   useController(controller);
   const [open, setOpen] = React.useState(false);
   const [name, setName] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
   const s = t();
   const node = findNode(controller.tree, path); // looked up on every render: the tree is rebuilt when pages change
   if (!node?.children.length) return null;
   const total = node.children.length;
-  const create = () => {
-    void controller.createChild(path, name).then((uid) => uid && setName(""));
+  const create = async () => {
+    if (!childTitle(path, name) || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await controller.createChild(path, name);
+      setName("");
+    } catch (problem) {
+      setError(creationError(s, problem));
+    }
+    setBusy(false);
   };
   return (
     <div className="nst-panel">
@@ -139,11 +153,16 @@ export function PagePanel({ controller, path, t }: { controller: NsController; p
               aria-label={s.newChild}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {
-                if (isSubmit(e)) create();
+                if (isSubmit(e)) void create();
               }}
             />
-            <Button small icon="plus" text={s.newChild} disabled={!name.trim()} onClick={create} />
+            <Button small icon="plus" text={s.newChild} disabled={!childTitle(path, name) || busy} onClick={() => void create()} />
           </div>
+          {error && (
+            <p className="nst-dialog-error" role="alert">
+              {error}
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -166,7 +185,7 @@ export function NewChildDialog({ controller, parent, t, close }: { controller: N
       close();
     } catch (problem) {
       setBusy(false);
-      setError(fill(s.failed, { error: problem instanceof Error ? problem.message : String(problem) }));
+      setError(creationError(s, problem));
     }
   };
   return (
