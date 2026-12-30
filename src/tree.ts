@@ -21,6 +21,13 @@ export interface TreeOptions {
 
 const collator = new Intl.Collator(["zh-Hans-u-co-pinyin", "en"], { numeric: true, sensitivity: "base" });
 
+/** 1-based lines that are not regular expressions; they hide nothing. */
+export const invalidPatterns = (text: string): { line: number; source: string }[] =>
+  text.split("\n").flatMap((raw, index) => {
+    const source = raw.trim();
+    return source && !compileExcludes([source]).length ? [{ line: index + 1, source }] : [];
+  });
+
 export function compileExcludes(patterns: string[]): RegExp[] {
   return patterns
     .map((p) => {

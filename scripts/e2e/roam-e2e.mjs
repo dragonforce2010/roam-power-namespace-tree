@@ -58,6 +58,9 @@ export async function run({ page, c, H, mediaDir }) {
   await page.waitForTimeout(1200);
   if (mediaDir) await page.screenshot({ path: `${mediaDir}/e2e-page-panel.png` });
 
+  await secondReview(page, c, H, mediaDir);
+  await page.evaluate((uid) => window.roamAlphaAPI.ui.mainWindow.openPage({ page: { uid } }), atlasUid);
+  await H.waitFor(page, () => !!document.querySelector(".nst-panel-toggle"), undefined, 10000);
   await longTree(page, c, H, mediaDir);
 
   const colors = await page.evaluate(async () => {
@@ -77,6 +80,105 @@ export async function run({ page, c, H, mediaDir }) {
   c.check("one tree after closing and reopening the left sidebar (AC-8)", (await page.evaluate(() => document.querySelectorAll(".nst-sidebar").length)) === 1);
 
   await H.teardownChecks(page, c, { slug: SLUG, prefix: PREFIX, apiName: API, expectedRoots: 2 }); // sidebar tree + page panel on Atlas
+}
+
+// Depot PR #1583, second review: new child on any page, live panel, saved patterns, fewer page reads.
+async function secondReview(page, c, H, mediaDir) {
+  const names = ["Solo Demo Page", "Solo Demo Page/First", "Solo Demo Page/Second"];
+  const uidOf = (title) => page.evaluate((title) => window.roamAlphaAPI.pull("[:block/uid]", [":node/title", title])?.[":block/uid"] ?? null, title);
+  const remove = (title) => page.evaluate(async (title) => {
+    const uid = window.roamAlphaAPI.pull("[:block/uid]", [":node/title", title])?.[":block/uid"];
+    if (uid) await window.roamAlphaAPI.data.page.delete({ page: { uid } });
+  }, title);
+  const open = async (title) => {
+    await page.evaluate((title) => window.roamAlphaAPI.ui.mainWindow.openPage({ page: { title } }), title);
+    await H.waitFor(page, (t) => document.querySelector(".roam-article .rm-title-display")?.textContent === t, title, 10000);
+  };
+  const command = async () => {
+    await page.keyboard.press("Meta+p");
+    await page.waitForSelector(".rm-command-palette input", { timeout: 5000 });
+    await page.keyboard.type("New child page of this page");
+    await page.waitForTimeout(500);
+    await page.keyboard.press("Enter");
+  };
+  for (const title of names) await remove(title);
+  try {
+    await H.demoPage(page, { title: names[0], plugin: "Namespace Tree", demo: "a page without children", blocks: ["No child pages yet."] });
+    await open(names[0]);
+    await command();
+    const asked = await H.waitFor(page, () => !!document.querySelector(".nst-dialog input"), undefined, 8000);
+    await page.waitForTimeout(500);
+    await page.keyboard.type("First");
+    await page.waitForTimeout(300);
+    const text = await page.evaluate(() => document.querySelector(".nst-dialog")?.textContent ?? "");
+    c.check("New child page asks for a name on a page without children (PR #1583)", asked && text.includes("Solo Demo Page/First"), text);
+    if (mediaDir) await H.lightAndDark(page, `${mediaDir}/e2e-new-child`);
+    // The Enter that confirms an input method's text
+    await page.evaluate(() => document.querySelector(".nst-dialog input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true })));
+    await page.waitForTimeout(500);
+    const early = await uidOf(names[1]);
+    await page.keyboard.press("Enter");
+    const opened = await H.waitFor(page, (t) => document.querySelector(".roam-article .rm-title-display")?.textContent === t, names[1], 10000);
+    c.check("Enter during IME input creates nothing; the next Enter creates and opens the page (PR #1583)", early === null && opened && !!(await uidOf(names[1])), { early, opened });
+
+    await open(names[0]);
+    const one = await H.waitFor(page, () => /1 child page|1 个子页面/.test(document.querySelector(".nst-panel-toggle")?.textContent ?? ""), undefined, 10000);
+    await page.click(".nst-panel-toggle", { label: "expand the child pages" });
+    await page.evaluate((title) => window.roamAlphaAPI.data.page.create({ page: { title } }), names[2]); // elsewhere, not through the panel
+    await page.evaluate((api) => window[api].refresh(), API);
+    await page.waitForTimeout(500);
+    const rows = await page.evaluate(() => [...document.querySelectorAll(".nst-panel .nst-name")].map((e) => e.textContent));
+    c.check("the open panel shows a child page created elsewhere (PR #1583)", one && rows.join() === "First,Second", { one, rows });
+
+    // Navigating reads the pages in the background and rarely.
+    const reads = await page.evaluate(async () => {
+      const data = window.roamAlphaAPI.data;
+      const [sync, async_] = [window.roamAlphaAPI.q, data.async.q];
+      const all = /\[\?p :node\/title \?t\] \[\?p :block\/uid \?u\]/;
+      const seen = { sync: 0, async: 0 };
+      window.roamAlphaAPI.q = (q, ...rest) => (all.test(q) && seen.sync++, sync(q, ...rest));
+      data.async.q = (q, ...rest) => (all.test(q) && seen.async++, async_(q, ...rest));
+      try {
+        for (let i = 0; i < 6; i++) {
+          await window.roamAlphaAPI.ui.mainWindow.openPage({ page: { title: i % 2 ? "Solo Demo Page" : "Solo Demo Page/First" } });
+          await new Promise((r) => setTimeout(r, 400));
+        }
+      } finally {
+        window.roamAlphaAPI.q = sync;
+        data.async.q = async_;
+      }
+      return seen;
+    });
+    c.check("six navigations in a row read all pages at most once, never synchronously (PR #1583)", reads.sync === 0 && reads.async <= 1, reads);
+
+    const area = ".rm-modal-dialog--settings textarea";
+    const editPatterns = async (value) => {
+      await page.evaluate((id) => window.roamAlphaAPI.depot.openSettings({ id }), H.devId(SLUG));
+      await page.waitForFunction((sel) => !!document.querySelector(sel), area, { timeout: 10000 });
+      await H.clickStable(page, area, "hidden titles");
+      await page.evaluate((sel) => document.querySelector(sel).select(), area);
+      if (value) await page.keyboard.type(value);
+      else await page.keyboard.press("Backspace");
+      await page.waitForTimeout(300);
+    };
+    const close = async () => {
+      await H.clickStable(page, ".rm-modal-dialog--settings .bp3-icon-cross", "close settings");
+      await page.waitForFunction(() => !document.querySelector(".rm-modal-dialog--settings"), undefined, { timeout: 10000 });
+      await page.waitForTimeout(400);
+    };
+    const inTree = () => page.evaluate(() => [...document.querySelectorAll(".nst-sidebar .nst-name")].some((e) => e.textContent === "Solo Demo Page"));
+    const shownBefore = await inTree();
+    await editPatterns("^Solo Demo");
+    if (mediaDir) await page.screenshot({ path: `${mediaDir}/e2e-settings.png` });
+    await close();
+    const shownAfter = await inTree();
+    c.check("Hide titles matching is saved by leaving the field (PR #1583)", shownBefore && !shownAfter, { shownBefore, shownAfter });
+    await editPatterns("");
+    await close();
+  } finally {
+    for (const title of names.reverse()) await remove(title);
+    await page.evaluate((api) => window[api].refresh(), API);
+  }
 }
 
 // Depot PR #1583: with many namespaces the tree covered the shortcuts and ran out of the sidebar.

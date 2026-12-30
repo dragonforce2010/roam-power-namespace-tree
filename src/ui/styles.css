@@ -29,3 +29,7 @@
 .nst-panel-toggle:hover { opacity: 1; background: rgba(127, 127, 127, 0.1); }
 .nst-panel-body { margin-top: 6px; padding: 8px 10px; border: 1px solid rgba(127, 127, 127, 0.2); border-radius: 10px; max-width: 520px; }
 .nst-new { display: flex; gap: 6px; margin-top: 8px; }
+.nst-dialog { width: min(440px, calc(100vw - 32px)); }
+.nst-dialog-hint { margin: 10px 2px 0; font-size: 12px; opacity: 0.7; overflow-wrap: anywhere; }
+.nst-dialog-error { margin: 8px 2px 0; font-size: 13px; font-weight: 600; color: #cd4246; }
+.bp3-dark .nst-dialog-error { color: #ffb3a7; }

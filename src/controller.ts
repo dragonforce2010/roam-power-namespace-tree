@@ -1,10 +1,20 @@
-import type { Graph } from "./core/graph";
+import type { Graph, PageInfo } from "./core/graph";
 import type { SettingsStore } from "./core/settings-store";
 import type { Settings } from "./settings";
 import { buildTree, childTitle, signature, type NsNode } from "./tree";
 
+/** Automatic refreshes read all pages at most this often. */
+const REFRESH_GAP_MS = 5000;
+
 export class NsController {
   tree: NsNode[] = [];
+  /** False until the pages were read once. */
+  loaded = false;
+  private pages: PageInfo[] = [];
+  private reading: Promise<boolean> | null = null;
+  private lastRead = -Infinity;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private disposed = false;
   private sig = "";
   private optionsKey = "";
   readonly expanded: Set<string>;
@@ -36,9 +46,59 @@ export class NsController {
     for (const listener of [...this.listeners]) listener();
   }
 
-  /** Rebuilds only when titles or options changed. Returns true when the tree changed. */
-  refresh(): boolean {
-    const pages = this.graph.allPages();
+  /** Reads the pages now, also when another read is under way: that one may miss the newest page. */
+  async refresh(): Promise<boolean> {
+    const before = this.sig;
+    while (this.reading) await this.reading;
+    await this.read();
+    return this.sig !== before;
+  }
+
+  /** For events that repeat (navigation, focus, timer): reads now or, shortly after another read, once later. */
+  refreshSoon(): void {
+    if (this.disposed || this.timer !== undefined) return;
+    const wait = this.reading ? REFRESH_GAP_MS : this.lastRead + REFRESH_GAP_MS - Date.now();
+    if (wait <= 0) {
+      void this.read();
+      return;
+    }
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      this.refreshSoon();
+    }, wait);
+  }
+
+  /** Never throws: Roam may still be loading, and the next refresh tries again. */
+  private read(): Promise<boolean> {
+    this.lastRead = Date.now();
+    this.reading = this.graph
+      .allPagesAsync()
+      .then((pages) => {
+        if (this.disposed) return false;
+        const first = !this.loaded;
+        this.pages = pages;
+        this.loaded = true;
+        const changed = this.rebuild();
+        if (first && !changed) this.emit();
+        return changed;
+      })
+      .catch((error: unknown) => {
+        console.warn(`Namespace Tree: could not read the pages: ${String(error)}`);
+        return false;
+      })
+      .finally(() => (this.reading = null));
+    return this.reading;
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    clearTimeout(this.timer);
+    this.listeners.clear();
+  }
+
+  /** Builds the tree from the pages read last, when titles or options changed. Returns true when it changed. */
+  rebuild(): boolean {
+    const { pages } = this;
     const sig = signature(pages);
     const options = { hideRoam: this.store.get("hideRoam"), excludes: this.store.get("excludes").split("\n"), sort: this.store.get("sort") };
     const key = JSON.stringify(options);
@@ -77,7 +137,7 @@ export class NsController {
     const title = childTitle(parentPath, name);
     if (!title) return null;
     const uid = this.graph.pageUidByTitle(title) ?? (await this.graph.createPage(title));
-    this.refresh();
+    await this.refresh();
     this.toggle(parentPath, true);
     await window.roamAlphaAPI?.ui.mainWindow.openPage({ page: { uid } });
     return uid;

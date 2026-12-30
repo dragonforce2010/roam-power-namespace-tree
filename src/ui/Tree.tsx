@@ -1,13 +1,18 @@
-import { Button, InputGroup } from "@blueprintjs/core";
+import { Button, Classes, Dialog, InputGroup } from "@blueprintjs/core";
 import React from "react";
 import type { NsController } from "../controller";
 import { fill } from "../core/i18n";
 import type { Strings } from "../strings";
-import { filterTree, visibleRows, type NsNode } from "../tree";
+import { childTitle, filterTree, findNode, visibleRows, type NsNode } from "../tree";
 
 export function useController(controller: NsController): number {
   const [version, setVersion] = React.useState(0);
-  React.useEffect(() => controller.subscribe(() => setVersion((v) => v + 1)), [controller]);
+  React.useEffect(() => {
+    const update = () => setVersion((v) => v + 1);
+    const stop = controller.subscribe(update);
+    update(); // the pages may have been read between the render and this effect
+    return stop;
+  }, [controller]);
   return version;
 }
 
@@ -97,21 +102,26 @@ export function SidebarTree({ controller, t }: { controller: NsController; t: ()
       {!collapsed && (
         <>
           {controller.tree.length > 6 && <InputGroup small round leftIcon="filter" placeholder={s.filter} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={s.filter} className="nst-filter" />}
-          {!controller.tree.length ? <p className="nst-muted">{s.empty}</p> : nodes.length ? <TreeRows controller={controller} nodes={nodes} t={s} forceOpen={!!query.trim()} /> : <p className="nst-muted">{s.noMatch}</p>}
+          {!controller.loaded ? null : !controller.tree.length ? <p className="nst-muted">{s.empty}</p> : nodes.length ? <TreeRows controller={controller} nodes={nodes} t={s} forceOpen={!!query.trim()} /> : <p className="nst-muted">{s.noMatch}</p>}
         </>
       )}
     </div>
   );
 }
 
-export function PagePanel({ controller, node, t }: { controller: NsController; node: NsNode; t: () => Strings }) {
+/** Enter that confirms the text of an input method (Chinese, Japanese, …) is not a submit. */
+const isSubmit = (event: React.KeyboardEvent) => event.key === "Enter" && !event.nativeEvent.isComposing;
+
+export function PagePanel({ controller, path, t }: { controller: NsController; path: string; t: () => Strings }) {
   useController(controller);
   const [open, setOpen] = React.useState(false);
   const [name, setName] = React.useState("");
   const s = t();
+  const node = findNode(controller.tree, path); // looked up on every render: the tree is rebuilt when pages change
+  if (!node?.children.length) return null;
   const total = node.children.length;
   const create = () => {
-    void controller.createChild(node.path, name).then((uid) => uid && setName(""));
+    void controller.createChild(path, name).then((uid) => uid && setName(""));
   };
   return (
     <div className="nst-panel">
@@ -129,7 +139,7 @@ export function PagePanel({ controller, node, t }: { controller: NsController; n
               aria-label={s.newChild}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") create();
+                if (isSubmit(e)) create();
               }}
             />
             <Button small icon="plus" text={s.newChild} disabled={!name.trim()} onClick={create} />
@@ -137,5 +147,54 @@ export function PagePanel({ controller, node, t }: { controller: NsController; n
         </div>
       )}
     </div>
+  );
+}
+
+/** Asks for the name of a child page of `parent`; works on any page, with or without children. */
+export function NewChildDialog({ controller, parent, t, close }: { controller: NsController; parent: string; t: () => Strings; close: () => void }) {
+  const [name, setName] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const s = t();
+  const title = childTitle(parent, name);
+  const create = async () => {
+    if (!title || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await controller.createChild(parent, name);
+      close();
+    } catch (problem) {
+      setBusy(false);
+      setError(fill(s.failed, { error: problem instanceof Error ? problem.message : String(problem) }));
+    }
+  };
+  return (
+    <Dialog isOpen onClose={close} title={fill(s.newChildTitle, { page: parent })} icon="diagram-tree" className="nst-dialog">
+      <div className={Classes.DIALOG_BODY}>
+        <InputGroup
+          autoFocus
+          placeholder={s.newChildPlaceholder}
+          value={name}
+          aria-label={s.newChild}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (isSubmit(e)) void create();
+          }}
+        />
+        <p className="nst-dialog-hint">{title ? fill(s.newChildOf, { title }) : "\u00a0"}</p>
+        {error && (
+          <p className="nst-dialog-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className={Classes.DIALOG_FOOTER}>
+        <div className={Classes.DIALOG_FOOTER_ACTIONS}>
+          <Button text={s.cancel} onClick={close} />
+          <Button intent="primary" icon="plus" text={s.create} disabled={!title || busy} onClick={() => void create()} />
+        </div>
+      </div>
+    </Dialog>
   );
 }

@@ -1,9 +1,19 @@
+import React from "react";
+import ReactDOM from "react-dom";
 import { act } from "react-dom/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { NsController } from "../src/controller";
+import { SettingsStore } from "../src/core/settings-store";
 import extension from "../src/index";
+import { SCHEMA } from "../src/settings";
+import { STRINGS } from "../src/strings";
+import { SidebarTree } from "../src/ui/Tree";
+import { FakeGraph } from "./shared/fake-graph";
 import { fakeRoam, flush, keydown, resetDom, roamShell } from "./shared/fake-roam";
 
-const titles = ["Project/Alpha", "Project/Alpha/Specs", "Project/Beta/Plan", "Project", "Area/Health"];
+const PAGES = ["Project/Alpha", "Project/Alpha/Specs", "Project/Beta/Plan", "Project", "Area/Health"];
+let titles: string[] = [];
+let queries = 0;
 
 beforeEach(() => {
   resetDom();
@@ -13,14 +23,41 @@ beforeEach(() => {
 afterEach(() => extension.onunload());
 
 function withPages(roam: ReturnType<typeof fakeRoam>) {
-  const api = window.roamAlphaAPI as unknown as { q: (query: string) => unknown; pull: (pattern: string, eid: [string, string]) => unknown };
-  api.q = () => titles.map((title, i) => [`uid${i}`, title, 0, i]);
+  const api = window.roamAlphaAPI as unknown as { q: () => unknown; pull: (pattern: string, eid: [string, string]) => unknown; data: { async: { q: () => Promise<unknown> }; page: object } };
+  titles = [...PAGES];
+  queries = 0;
+  const rows = () => titles.map((title, i) => [`uid${i}`, title, 0, i]);
+  api.q = () => {
+    throw new Error("a synchronous query over all pages freezes Roam on a large graph");
+  };
+  api.data.async.q = async () => {
+    queries++;
+    return rows();
+  };
   api.pull = (_pattern, eid) => {
     const i = titles.indexOf(eid[1]);
     return eid[0] === ":node/title" && i >= 0 ? { ":block/uid": `uid${i}` } : null;
   };
+  api.data.page = { create: async ({ page }: { page: { title: string } }) => void titles.push(page.title) };
   return roam;
 }
+
+const showPage = (roam: ReturnType<typeof fakeRoam>, title: string) => {
+  roam.view = { type: "outline", uid: `uid${titles.indexOf(title)}`, title };
+  document.querySelector(".roam-article")!.innerHTML = `<div class="rm-title-display-container"><h1 class="rm-title-display">${title}</h1></div>`;
+};
+const settle = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
+const type = (input: HTMLInputElement, value: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+  });
+const enter = (input: HTMLInputElement, isComposing = false) =>
+  act(async () => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, isComposing }));
+    await settle(20);
+  });
 
 describe("namespace tree in Roam's shell", () => {
   it("mounts once in the left sidebar after the shortcuts, with roots (AC-8)", async () => {
@@ -117,6 +154,157 @@ describe("namespace tree in Roam's shell", () => {
     const toggle = document.querySelector<HTMLButtonElement>(".nst-panel-toggle")!;
     expect(toggle.textContent).toContain("3 child pages");
     expect(document.querySelector(".nst-panel-host")!.previousElementSibling?.classList.contains("rm-title-display-container")).toBe(true);
+  });
+
+  // Depot PR #1583, second review.
+  it("ignores Enter while an input method is composing (#1583)", async () => {
+    const roam = withPages(fakeRoam());
+    showPage(roam, "Project");
+    await act(async () => {
+      extension.onload(roam.args);
+      await settle();
+    });
+    await act(async () => document.querySelector<HTMLButtonElement>(".nst-panel-toggle")!.click());
+    const input = document.querySelector<HTMLInputElement>(".nst-new input")!;
+    await type(input, "xiangmu");
+    await enter(input, true);
+    expect(titles).toEqual(PAGES);
+    await enter(input);
+    expect(titles).toContain("Project/xiangmu");
+  });
+
+  it("New child page works on a page without children, with the panel switched off (#1583)", async () => {
+    const roam = withPages(fakeRoam({ "nst-page-panel": false, "nst-language": "en" }));
+    showPage(roam, "Area/Health");
+    await act(async () => {
+      extension.onload(roam.args);
+      await settle();
+    });
+    const dialog = () => document.querySelector(".nst-dialog");
+    const run = () =>
+      act(async () => {
+        roam.commands.get("Namespace Tree: New child page of this page")!();
+        await flush();
+      });
+    await run();
+    const input = dialog()!.querySelector("input")!;
+    expect(dialog()!.getAttribute("data-title")).toContain("Area/Health");
+    await type(input, "Sleep");
+    expect(dialog()!.textContent).toContain("Area/Health/Sleep");
+    await enter(input, true);
+    expect(titles).toEqual(PAGES);
+    await enter(input);
+    expect(titles).toContain("Area/Health/Sleep");
+    expect(dialog()).toBeNull();
+    expect(document.querySelectorAll("[data-nst-root]")).toHaveLength(1);
+    // no page open (the daily notes log): says so instead of doing nothing
+    roam.view = { type: "log" };
+    await run();
+    expect(dialog()).toBeNull();
+    expect(document.querySelector(".nst-toast")?.textContent).toContain("Open a page first");
+  });
+
+  it("keeps the dialog open and says why when the page cannot be created (#1583)", async () => {
+    const roam = withPages(fakeRoam({ "nst-language": "en" }));
+    (window.roamAlphaAPI as unknown as { data: { page: object } }).data.page = { create: async () => Promise.reject(new Error("offline")) };
+    showPage(roam, "Area/Health");
+    await act(async () => {
+      extension.onload(roam.args);
+      await settle();
+    });
+    await act(async () => {
+      roam.commands.get("Namespace Tree: New child page of this page")!();
+      await flush();
+    });
+    const input = document.querySelector<HTMLInputElement>(".nst-dialog input")!;
+    await type(input, "Sleep");
+    await enter(input);
+    expect(document.querySelector(".nst-dialog [role=alert]")?.textContent).toContain("offline");
+    expect(input.value).toBe("Sleep");
+  });
+
+  it("the page panel follows changes of the tree (#1583)", async () => {
+    const roam = withPages(fakeRoam());
+    showPage(roam, "Project");
+    await act(async () => {
+      extension.onload(roam.args);
+      await settle();
+    });
+    const toggle = () => document.querySelector<HTMLButtonElement>(".nst-panel-toggle");
+    await act(async () => toggle()!.click());
+    const refresh = () => act(async () => void (await (window as unknown as { roamNamespaceTree: { refresh: () => Promise<boolean> } }).roamNamespaceTree.refresh()));
+    titles.push("Project/Gamma");
+    await refresh();
+    expect(toggle()!.textContent).toContain("4 child pages");
+    expect([...document.querySelectorAll(".nst-panel .nst-name")].map((e) => e.textContent)).toEqual(["Alpha", "Beta", "Gamma"]);
+    titles = ["Project", "Area/Health"];
+    await refresh();
+    expect(toggle()).toBeNull();
+  });
+
+  it("saves the hidden titles when the field loses focus and names an invalid pattern (#1583)", async () => {
+    const roam = withPages(fakeRoam({ "nst-language": "en" }));
+    await act(async () => {
+      extension.onload(roam.args);
+      await flush();
+    });
+    const setting = roam.panels[0].settings[0].action as { component: () => React.ReactElement };
+    const root = document.body.appendChild(document.createElement("div"));
+    await act(async () => void ReactDOM.render(setting.component(), root));
+    const area = root.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "^Area/\n(oops");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(root.querySelector(".nst-settings-error")?.textContent).toContain("Line 2");
+    await act(async () => {
+      area.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      await flush();
+    });
+    expect([...document.querySelectorAll(".nst-sidebar .nst-name")].map((e) => e.textContent)).toEqual(["Project"]);
+    ReactDOM.unmountComponentAtNode(root);
+  });
+
+  it("queries all pages at most once per navigation burst, and not at all when nothing is shown (#1583)", async () => {
+    const roam = withPages(fakeRoam());
+    await act(async () => {
+      extension.onload(roam.args);
+      await settle();
+    });
+    const start = queries;
+    expect(start).toBeLessThanOrEqual(2);
+    await act(async () => {
+      for (let i = 0; i < 5; i++) {
+        window.dispatchEvent(new Event("hashchange"));
+        window.dispatchEvent(new Event("focus"));
+        await settle(150);
+      }
+    });
+    expect(queries).toBe(start);
+    extension.onunload();
+
+    const off = withPages(fakeRoam({ "nst-sidebar": false, "nst-page-panel": false }));
+    await act(async () => {
+      extension.onload(off.args);
+      await settle();
+      window.dispatchEvent(new Event("focus"));
+      await settle(50);
+    });
+    expect(queries).toBe(0);
+  });
+
+  // Seen in Roam: the pages were read before React had run the effect that subscribes, and the tree stayed blank.
+  it("shows the tree when the pages arrive before the component listens (#1583)", async () => {
+    const g = new FakeGraph();
+    g.page("Project/Alpha");
+    const controller = new NsController(g, new SettingsStore(fakeRoam().api, SCHEMA, "t"), "k");
+    const root = document.body.appendChild(document.createElement("div"));
+    ReactDOM.render(React.createElement(SidebarTree, { controller, t: () => STRINGS.en }), root); // no act(): effects run later, as in Roam
+    await controller.refresh();
+    await settle(50);
+    expect([...root.querySelectorAll(".nst-name")].map((e) => e.textContent)).toEqual(["Project"]);
+    ReactDOM.unmountComponentAtNode(root);
+    controller.dispose();
   });
 
   it("removes everything on unload (AC-5)", async () => {

@@ -64,6 +64,10 @@ export interface Graph {
   /** Blocks whose `:block/refs` directly contain the page/block. */
   referencingBlocks(uid: string): string[];
   allPages(): PageInfo[];
+  /** The same without blocking Roam while the query runs; for anything that repeats. */
+  allPagesAsync(): Promise<PageInfo[]>;
+  /** Titles only: much cheaper than `allPages()` on large graphs. */
+  pageTitles(): string[];
   currentUserUid(): string | null;
   createBlock(parentUid: string, order: Order, block: BlockPatch & { string: string; uid?: string }): Promise<string>;
   updateBlock(uid: string, patch: BlockPatch): Promise<void>;
@@ -179,6 +183,13 @@ export function roamGraph(): Graph {
         const rows = (api().q("[:find ?u ?t :where [?p :node/title ?t] [?p :block/uid ?u]]") ?? []) as [string, string][];
         return rows.map(([uid, title]) => ({ uid, title, createTime: 0, editTime: 0 }));
       }
+    },
+    async allPagesAsync() {
+      const rows = ((await api().data.async.q("[:find ?u ?t ?c ?e :where [?p :node/title ?t] [?p :block/uid ?u] [(get-else $ ?p :create/time 0) ?c] [(get-else $ ?p :edit/time 0) ?e]]")) ?? []) as [string, string, number, number][];
+      return rows.map(([uid, title, createTime, editTime]) => ({ uid, title, createTime, editTime }));
+    },
+    pageTitles() {
+      return ((api().q("[:find ?t :where [_ :node/title ?t]]") ?? []) as [string][]).map(([title]) => title);
     },
     currentUserUid() {
       try {

@@ -9,6 +9,7 @@ import { resolveLanguage } from "./core/i18n";
 import { startInstance, stopInstance } from "./core/lifecycle";
 import { SettingsStore } from "./core/settings-store";
 import { StyleSlots } from "./core/style-slots";
+import { Toaster, toastCss } from "./core/toast";
 import { NsController } from "./controller";
 import { SCHEMA } from "./settings";
 import { STRINGS } from "./strings";
@@ -17,9 +18,9 @@ import type { OnloadArgs } from "./types";
 import { settingsCss } from "./ui/settings-panel";
 import { SettingsTab } from "./ui/SettingsTab";
 import css from "./ui/styles.css";
-import { PagePanel, SidebarTree } from "./ui/Tree";
+import { NewChildDialog, PagePanel, SidebarTree } from "./ui/Tree";
 
-export const VERSION = "1.0.1";
+export const VERSION = "1.0.2";
 const INSTANCE = "__roamNamespaceTree";
 const API_NAME = "roamNamespaceTree";
 const ROOT = "data-nst-root";
@@ -34,13 +35,18 @@ function onload({ extensionAPI }: OnloadArgs) {
   const lifecycle = startInstance(INSTANCE, "Namespace Tree");
   const slots = new StyleSlots("nst");
   lifecycle.track("style slots", () => slots.removeAll());
-  slots.set("ui", css + settingsCss("nst"));
+  slots.set("ui", css + toastCss("nst") + settingsCss("nst"));
 
   const store = new SettingsStore(extensionAPI, SCHEMA, "Namespace Tree");
   const t = () => STRINGS[resolveLanguage(store.get("language"))];
   const graph = roamGraph();
   const controller = new NsController(graph, store, `nst-expanded:${window.roamAlphaAPI?.graph?.name ?? "graph"}`);
-  controller.refresh();
+  const toaster = new Toaster("nst", lifecycle);
+  lifecycle.track("controller", () => controller.dispose());
+  /** Reads the pages (throttled) while something shows them. */
+  const refreshSoon = () => {
+    if (store.get("sidebar") || store.get("pagePanel")) controller.refreshSoon();
+  };
 
   const sidebar: Slot = { host: null, unmount: null, key: "" };
   const panel: Slot = { host: null, unmount: null, key: "" };
@@ -92,7 +98,7 @@ function onload({ extensionAPI }: OnloadArgs) {
     holder.insertAdjacentElement("afterend", host);
     panel.host = host;
     panel.key = node.path;
-    panel.unmount = mountReact(lifecycle, "page panel", host, React.createElement(PagePanel, { controller, node, t }), ROOT);
+    panel.unmount = mountReact(lifecycle, "page panel", host, React.createElement(PagePanel, { controller, path: node.path, t }), ROOT);
   };
 
   const updateView = async () => {
@@ -102,10 +108,11 @@ function onload({ extensionAPI }: OnloadArgs) {
     } catch {
       viewTitle = null;
     }
-    controller.refresh();
     placePanel();
+    refreshSoon();
   };
 
+  refreshSoon();
   placeSidebar();
   const scheduleView = onViewChange(lifecycle, () => void updateView());
   scheduleView();
@@ -121,19 +128,26 @@ function onload({ extensionAPI }: OnloadArgs) {
   observe(lifecycle, document.body, { childList: true, subtree: true }, place);
   observe(lifecycle, document.body, { attributes: true, attributeFilter: ["class"] }, place); // light and dark mode
   lifecycle.track("place timer", () => window.clearTimeout(pending));
-  listen(lifecycle, window, "focus", () => controller.refresh());
+  listen(lifecycle, window, "focus", refreshSoon);
   interval(lifecycle, 30_000, () => {
-    if (document.visibilityState === "visible" && sidebar.host?.isConnected) controller.refresh();
+    if (document.visibilityState === "visible" && sidebar.host?.isConnected) refreshSoon();
   });
   lifecycle.track(
     "settings listener",
     store.subscribe((key) => {
-      if ([SCHEMA.hideRoam.key, SCHEMA.excludes.key, SCHEMA.sort.key].includes(key)) controller.refresh();
+      if ([SCHEMA.hideRoam.key, SCHEMA.excludes.key, SCHEMA.sort.key].includes(key)) controller.rebuild();
+      if (!controller.loaded) refreshSoon(); // the first of the two was just switched on
       placeSidebar();
       placePanel();
     }),
   );
   lifecycle.track("tree listener", controller.subscribe(() => placePanel()));
+
+  let closeDialog = () => {};
+  const askForChild = (parent: string) => {
+    closeDialog();
+    closeDialog = mountReact(lifecycle, "new child", document.body.appendChild(document.createElement("div")), React.createElement(NewChildDialog, { controller, parent, t, close: () => closeDialog() }), ROOT);
+  };
 
   registerPalette(extensionAPI, lifecycle, [
     { label: "Namespace Tree: Refresh", run: () => void controller.refresh() },
@@ -141,9 +155,10 @@ function onload({ extensionAPI }: OnloadArgs) {
       label: "Namespace Tree: New child page of this page",
       run: async () => {
         const view = await window.roamAlphaAPI?.ui.mainWindow.getOpenView?.();
-        if (view?.title) controller.toggle(view.title, true);
-        placePanel();
-        document.querySelector<HTMLButtonElement>(".nst-panel-toggle[aria-expanded=false]")?.click();
+        // A zoomed-in block has no title of its own: use its page.
+        const parent = view?.title ?? (view?.uid ? graph.block(view.uid)?.pageTitle : null);
+        if (parent) askForChild(parent);
+        else toaster.show({ message: t().noPage, intent: "warning" });
       },
     },
   ]);

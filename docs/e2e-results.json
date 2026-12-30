@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-26T05:29:10.997Z",
+  "date": "2026-12-30T18:08:53.981Z",
   "results": [
     {
       "name": "installs as developer extension",
@@ -9,12 +9,12 @@
     {
       "name": "single UI after install (1 root(s))",
       "ok": true,
-      "detail": "{\"roots\":1,\"styles\":1,\"nodes\":13,\"classes\":[],\"api\":\"object\"}"
+      "detail": "{\"roots\":1,\"styles\":1,\"nodes\":17,\"classes\":[],\"api\":\"object\"}"
     },
     {
       "name": "single UI after reload (Roam loads twice)",
       "ok": true,
-      "detail": "{\"roots\":1,\"styles\":1,\"nodes\":13,\"classes\":[],\"api\":\"object\"}"
+      "detail": "{\"roots\":1,\"styles\":1,\"nodes\":17,\"classes\":[],\"api\":\"object\"}"
     },
     {
       "name": "builds Atlas › Roadmap › Q1 with Research as a virtual node (AC-1)",
@@ -29,7 +29,7 @@
     {
       "name": "expanding Atlas shows Research (virtual) and Roadmap",
       "ok": true,
-      "detail": "[\"Atlas\",\"Design System\",\"Research\",\"Roadmap\",\"private\"]"
+      "detail": "[\"Atlas\",\"Design System\",\"Research\",\"Roadmap\",\"private\",\"Weekly Review\"]"
     },
     {
       "name": "the Atlas page shows its collapsed child-page panel under the title (FR-5)",
@@ -47,24 +47,49 @@
       "detail": "1"
     },
     {
+      "name": "New child page asks for a name on a page without children (PR #1583)",
+      "ok": true,
+      "detail": "在“Solo Demo Page”下新建子页面将创建页面 Solo Demo Page/First取消创建"
+    },
+    {
+      "name": "Enter during IME input creates nothing; the next Enter creates and opens the page (PR #1583)",
+      "ok": true,
+      "detail": "{\"early\":null,\"opened\":true}"
+    },
+    {
+      "name": "the open panel shows a child page created elsewhere (PR #1583)",
+      "ok": true,
+      "detail": "{\"one\":true,\"rows\":[\"First\",\"Second\"]}"
+    },
+    {
+      "name": "six navigations in a row read all pages at most once, never synchronously (PR #1583)",
+      "ok": true,
+      "detail": "{\"sync\":0,\"async\":0}"
+    },
+    {
+      "name": "Hide titles matching is saved by leaving the field (PR #1583)",
+      "ok": true,
+      "detail": "{\"shownBefore\":true,\"shownAfter\":false}"
+    },
+    {
       "name": "a long tree scrolls in its own area (PR #1583)",
       "ok": true,
-      "detail": "{\"titleBottom\":260.5,\"hostTop\":274.5,\"treeTop\":347.5,\"treeBottom\":718.3046875,\"footerTop\":724.3046875,\"content\":1196,\"visible\":371,\"scrollTop\":0,\"activeTop\":347.5,\"activeBottom\":373.5}"
+      "detail": "{\"titleBottom\":260.5,\"hostTop\":274.5,\"treeTop\":347.5,\"treeBottom\":846.3046875,\"footerTop\":852.3046875,\"content\":1222,\"visible\":499,\"scrollTop\":0,\"activeTop\":347.5,\"activeBottom\":373.5}"
     },
     {
       "name": "…below the shortcuts and above the Roam logo",
       "ok": true,
-      "detail": "{\"titleBottom\":260.5,\"hostTop\":274.5,\"treeTop\":347.5,\"treeBottom\":718.3046875,\"footerTop\":724.3046875,\"content\":1196,\"visible\":371,\"scrollTop\":0,\"activeTop\":347.5,\"activeBottom\":373.5}"
+      "detail": "{\"titleBottom\":260.5,\"hostTop\":274.5,\"treeTop\":347.5,\"treeBottom\":846.3046875,\"footerTop\":852.3046875,\"content\":1222,\"visible\":499,\"scrollTop\":0,\"activeTop\":347.5,\"activeBottom\":373.5}"
     },
     {
       "name": "the mouse wheel scrolls it",
       "ok": true,
-      "detail": "{\"titleBottom\":260.5,\"hostTop\":274.5,\"treeTop\":347.5,\"treeBottom\":718.3046875,\"footerTop\":724.3046875,\"content\":1196,\"visible\":371,\"scrollTop\":400,\"activeTop\":-52.5,\"activeBottom\":-26.5}"
+      "detail": "{\"titleBottom\":260.5,\"hostTop\":274.5,\"treeTop\":347.5,\"treeBottom\":846.3046875,\"footerTop\":852.3046875,\"content\":1222,\"visible\":499,\"scrollTop\":400,\"activeTop\":-52.5,\"activeBottom\":-26.5}"
     },
     {
       "name": "arrow keys keep the selected row in view",
       "ok": true,
-      "detail": "{\"titleBottom\":260.5,\"hostTop\":274.5,\"treeTop\":347.5,\"treeBottom\":718.3046875,\"footerTop\":724.3046875,\"content\":1196,\"visible\":371,\"scrollTop\":305,\"activeTop\":692.5,\"activeBottom\":718.5}"
+      "detail": "{\"titleBottom\":260.5,\"hostTop\":274.5,\"treeTop\":347.5,\"treeBottom\":846.3046875,\"footerTop\":852.3046875,\"content\":1222,\"visible\":499,\"scrollTop\":177,\"activeTop\":820.5,\"activeBottom\":846.5}"
     },
     {
       "name": "tree and panel text follow Roam's colours in dark mode",
@@ -84,7 +109,7 @@
     {
       "name": "re-enable mounts exactly once",
       "ok": true,
-      "detail": "{\"roots\":2,\"styles\":1,\"nodes\":30,\"classes\":[],\"api\":\"object\"}"
+      "detail": "{\"roots\":2,\"styles\":1,\"nodes\":34,\"classes\":[],\"api\":\"object\"}"
     }
   ]
 }
