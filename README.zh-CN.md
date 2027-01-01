@@ -1,14 +1,18 @@
 # Roam Power Namespace Tree 命名空间树
 
-**Logseq 风格的命名空间树（Project/Alpha/Specs）：显示在左侧栏和每个父页面上——展开、筛选、跳转，一键新建子页面。**
+**Roam 终于有文件夹了。Project/Alpha/Specs 这样的页面会在左侧栏变成一棵树：展开、筛选、跳转、新建子页面。**
 
-![Roam Power Namespace Tree](docs/media/hero.png)
+![Roam Power Namespace Tree](https://raw.githubusercontent.com/dragonforce2010/roam-power-namespace-tree/main/docs/media/market.gif)
+
+- 🌳 **什么都不用配置。** 页面名里有斜杠，就已经有树了。
+- 🔎 **打字筛选，** 方向键移动。
+- ➕ **在父页面上直接新建子页面。**
 
 ▶ **[在 YouTube 看演示](https://youtu.be/b312nU-oXBc)** · [50 秒看完 10 个 Roam Power 插件](https://youtu.be/i9vgICCSAX0)
 
-[English](README.md)
+[English](https://github.com/dragonforce2010/roam-power-namespace-tree/blob/main/README.md)
 
-## 为什么用它
+## 细节
 
 - **Roam 的文件夹。** 命名空间是 Roam 唯一的页面层级，现在可以像文件夹一样浏览。
 - **如实呈现结构。** 只因子页面而存在的路径以斜体虚拟节点显示；数字表示下面有多少页面。
@@ -27,7 +31,7 @@
 2. 点击打开（Shift+点击：侧栏），▸ 展开，输入即可筛选。
 3. 在父页面上展开子页面面板，新建子页面。
 
-![demo](docs/media/demo.gif)
+![Roam Power Namespace Tree](https://raw.githubusercontent.com/dragonforce2010/roam-power-namespace-tree/main/docs/media/hero.png)
 
 ## 命令
 
